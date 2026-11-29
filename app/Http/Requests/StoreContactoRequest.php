@@ -19,7 +19,7 @@ class StoreContactoRequest extends FormRequest
             'apellidos' => ['required', 'string', 'max:100', 'regex:/^[\p{L}\p{M} ]+$/u'],
             'dni' => ['required', 'string', 'regex:/^[0-9]{8}$/', Rule::unique('contactos', 'dni')],
             'telefonos' => ['required', 'array', 'min:1'],
-            'telefonos.*' => ['required', 'string', 'regex:/^(?:9[0-9]{8}|0[1-9][0-9]{7})$/'],
+            'telefonos.*' => ['required', 'string', 'digits:9', 'regex:/^(9\d{8}|01\d{7}|0[4-8]\d{7})$/'],
             'correos' => ['required', 'array', 'min:1'],
             'correos.*' => ['required', 'string', 'email:rfc', 'max:255'],
             'foto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:2048'],

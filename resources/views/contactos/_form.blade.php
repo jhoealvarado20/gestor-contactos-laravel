@@ -56,7 +56,7 @@
     <div class="vstack gap-2" data-fields="telefonos">
         @foreach ($telefonos as $index => $telefono)
             <div class="input-group" data-field-row>
-                <input class="form-control" name="telefonos[]" type="tel" value="{{ $telefono }}" inputmode="numeric" pattern="(9[0-9]{8}|0[1-9][0-9]{7})" placeholder="Ej.: 987654321" required>
+                <input class="form-control" name="telefonos[]" type="tel" value="{{ $telefono }}" inputmode="numeric" pattern="(9[0-9]{8}|01[0-9]{7}|0[4-8][0-9]{7})" minlength="9" maxlength="9" placeholder="Ej.: 987654321" required>
                 <button class="btn btn-outline-danger" type="button" data-remove-field>Quitar</button>
                 @error("telefonos.$index")
                     <div class="invalid-feedback d-block">{{ $message }}</div>
@@ -89,7 +89,7 @@
 
 <template id="telefono-template">
     <div class="input-group" data-field-row>
-        <input class="form-control" name="telefonos[]" type="tel" inputmode="numeric" pattern="(9[0-9]{8}|0[1-9][0-9]{7})" placeholder="Ej.: 987654321" required>
+        <input class="form-control" name="telefonos[]" type="tel" inputmode="numeric" pattern="(9[0-9]{8}|01[0-9]{7}|0[4-8][0-9]{7})" maxlength="9" placeholder="Ej.: 987654321" required>
         <button class="btn btn-outline-danger" type="button" data-remove-field>Quitar</button>
     </div>
 </template>
