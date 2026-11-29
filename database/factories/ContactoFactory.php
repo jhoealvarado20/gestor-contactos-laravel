@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Contacto;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,6 +19,7 @@ class ContactoFactory extends Factory
     public function definition(): array
     {
         return [
+            'user_id' => User::factory(),
             'nombres' => fake()->firstName(),
             'apellidos' => fake()->lastName(),
             'dni' => fake()->unique()->numerify('########'),

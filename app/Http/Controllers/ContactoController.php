@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreContactoRequest;
 use App\Http\Requests\UpdateContactoRequest;
 use App\Models\Contacto;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -19,9 +20,12 @@ class ContactoController extends Controller
 {
     public function index(Request $request): View
     {
+        $usuario = $request->user();
+        abort_unless($usuario instanceof User, 401);
+
         $buscar = trim($request->string('buscar')->toString());
 
-        $contactos = Contacto::query()
+        $contactos = $usuario->contactos()
             ->when($buscar !== '', function (Builder $query) use ($buscar): void {
                 $termino = "%{$buscar}%";
 
@@ -48,12 +52,15 @@ class ContactoController extends Controller
 
     public function store(StoreContactoRequest $request): RedirectResponse
     {
+        $usuario = $request->user();
+        abort_unless($usuario instanceof User, 401);
+
         $datos = $request->validated();
         $fotoPath = $this->storePhoto($request->file('foto'));
 
         try {
-            $contacto = DB::transaction(function () use ($datos, $fotoPath): Contacto {
-                $contacto = Contacto::create([
+            $contacto = DB::transaction(function () use ($usuario, $datos, $fotoPath): Contacto {
+                $contacto = $usuario->contactos()->create([
                     'nombres' => $datos['nombres'],
                     'apellidos' => $datos['apellidos'],
                     'dni' => $datos['dni'],
@@ -84,6 +91,8 @@ class ContactoController extends Controller
 
     public function show(Contacto $contacto): View
     {
+        abort_if($contacto->user_id !== auth()->id(), 403);
+
         $contacto->load(['telefonos', 'correos']);
 
         return view('contactos.show', compact('contacto'));
@@ -91,6 +100,8 @@ class ContactoController extends Controller
 
     public function edit(Contacto $contacto): View
     {
+        abort_if($contacto->user_id !== auth()->id(), 403);
+
         $contacto->load(['telefonos', 'correos']);
 
         return view('contactos.edit', compact('contacto'));
@@ -98,6 +109,8 @@ class ContactoController extends Controller
 
     public function update(UpdateContactoRequest $request, Contacto $contacto): RedirectResponse
     {
+        abort_if($contacto->user_id !== auth()->id(), 403);
+
         $datos = $request->validated();
         $fotoAnterior = $contacto->foto;
         $fotoNueva = $request->hasFile('foto') ? $this->storePhoto($request->file('foto')) : null;
@@ -141,6 +154,8 @@ class ContactoController extends Controller
 
     public function destroy(Contacto $contacto): RedirectResponse
     {
+        abort_if($contacto->user_id !== auth()->id(), 403);
+
         $fotoPath = $contacto->foto;
 
         DB::transaction(function () use ($contacto): void {
@@ -155,7 +170,7 @@ class ContactoController extends Controller
 
     private function storePhoto(UploadedFile $foto): string
     {
-        $path = $foto->store('contactos', 'public');
+        $path = $foto->storeAs('contactos', $foto->hashName(), 'public');
 
         if ($path === false) {
             throw new RuntimeException('No se pudo guardar la foto del contacto.');

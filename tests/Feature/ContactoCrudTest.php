@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Contacto;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -14,7 +15,8 @@ class ContactoCrudTest extends TestCase
 
     public function test_home_redirects_to_contact_list_and_list_can_search_all_contact_fields(): void
     {
-        $contacto = Contacto::factory()->create([
+        $usuario = $this->authenticateUser();
+        $contacto = Contacto::factory()->for($usuario, 'usuario')->create([
             'nombres' => 'María',
             'apellidos' => 'García',
             'dni' => '12345678',
@@ -36,7 +38,8 @@ class ContactoCrudTest extends TestCase
 
     public function test_contact_list_paginates_results(): void
     {
-        Contacto::factory()->count(11)->create();
+        $usuario = $this->authenticateUser();
+        Contacto::factory()->for($usuario, 'usuario')->count(11)->create();
 
         $this->get(route('contactos.index'))
             ->assertOk()
@@ -45,6 +48,7 @@ class ContactoCrudTest extends TestCase
 
     public function test_store_creates_contact_and_related_details_with_a_photo(): void
     {
+        $this->authenticateUser();
         Storage::fake('public');
 
         $response = $this->post(route('contactos.store'), $this->validContactData());
@@ -70,26 +74,28 @@ class ContactoCrudTest extends TestCase
 
     public function test_store_rejects_invalid_contact_data_without_persisting_it(): void
     {
+        $this->authenticateUser();
         Storage::fake('public');
 
         $response = $this->from(route('contactos.create'))->post(route('contactos.store'), [
             'nombres' => 'María1',
             'apellidos' => 'García!',
             'dni' => '123',
-            'telefonos' => ['123'],
+            'telefonos' => ['123', '021234567'],
             'correos' => ['correo-invalido'],
         ]);
 
-        $response->assertRedirectBackWithErrors(['nombres', 'apellidos', 'dni', 'telefonos.0', 'correos.0', 'foto']);
+        $response->assertRedirectBackWithErrors(['nombres', 'apellidos', 'dni', 'telefonos.0', 'telefonos.1', 'correos.0', 'foto']);
         $this->assertDatabaseEmpty('contactos');
         Storage::disk('public')->assertEmpty();
     }
 
     public function test_update_keeps_the_existing_dni_and_photo_when_no_new_photo_is_uploaded(): void
     {
+        $usuario = $this->authenticateUser();
         Storage::fake('public');
         Storage::disk('public')->put('contactos/foto-anterior.jpg', 'foto');
-        $contacto = Contacto::factory()->create([
+        $contacto = Contacto::factory()->for($usuario, 'usuario')->create([
             'nombres' => 'María',
             'apellidos' => 'García',
             'dni' => '12345678',
@@ -128,15 +134,34 @@ class ContactoCrudTest extends TestCase
         Storage::disk('public')->assertExists('contactos/foto-anterior.jpg');
     }
 
+    public function test_update_rejects_a_phone_number_with_an_invalid_peruvian_area_code(): void
+    {
+        $usuario = $this->authenticateUser();
+        $contacto = Contacto::factory()->for($usuario, 'usuario')->create();
+        $datos = $this->validContactData();
+        unset($datos['foto']);
+        $datos['telefonos'] = ['021234567'];
+
+        $response = $this->from(route('contactos.edit', $contacto))
+            ->put(route('contactos.update', $contacto), $datos);
+
+        $response->assertRedirectBackWithErrors(['telefonos.0']);
+        $this->assertDatabaseMissing('contacto_telefonos', [
+            'contacto_id' => $contacto->id,
+            'telefono' => '021234567',
+        ]);
+    }
+
     public function test_update_rejects_another_contacts_dni_without_deleting_the_existing_photo(): void
     {
+        $usuario = $this->authenticateUser();
         Storage::fake('public');
         Storage::disk('public')->put('contactos/foto-anterior.jpg', 'foto');
-        $contacto = Contacto::factory()->create([
+        $contacto = Contacto::factory()->for($usuario, 'usuario')->create([
             'dni' => '12345678',
             'foto' => 'contactos/foto-anterior.jpg',
         ]);
-        Contacto::factory()->create(['dni' => '87654321']);
+        Contacto::factory()->for($usuario, 'usuario')->create(['dni' => '87654321']);
         $datos = $this->validContactData();
         $datos['dni'] = '87654321';
         $datos['foto'] = UploadedFile::fake()->create('foto-nueva.webp', 20, 'image/webp');
@@ -156,9 +181,10 @@ class ContactoCrudTest extends TestCase
 
     public function test_update_replaces_the_old_photo_after_successful_validation(): void
     {
+        $usuario = $this->authenticateUser();
         Storage::fake('public');
         Storage::disk('public')->put('contactos/foto-anterior.jpg', 'foto');
-        $contacto = Contacto::factory()->create([
+        $contacto = Contacto::factory()->for($usuario, 'usuario')->create([
             'dni' => '12345678',
             'foto' => 'contactos/foto-anterior.jpg',
         ]);
@@ -181,9 +207,10 @@ class ContactoCrudTest extends TestCase
 
     public function test_destroy_deletes_contact_children_and_photo(): void
     {
+        $usuario = $this->authenticateUser();
         Storage::fake('public');
         Storage::disk('public')->put('contactos/foto.jpg', 'foto');
-        $contacto = Contacto::factory()->create(['foto' => 'contactos/foto.jpg']);
+        $contacto = Contacto::factory()->for($usuario, 'usuario')->create(['foto' => 'contactos/foto.jpg']);
         $contacto->telefonos()->create(['telefono' => '987654321']);
         $contacto->correos()->create(['correo' => 'maria@example.com']);
 
@@ -209,5 +236,13 @@ class ContactoCrudTest extends TestCase
             'correos' => ['maria@example.com'],
             'foto' => UploadedFile::fake()->create('foto.jpg', 20, 'image/jpeg'),
         ];
+    }
+
+    private function authenticateUser(): User
+    {
+        $usuario = User::factory()->create();
+        $this->actingAs($usuario);
+
+        return $usuario;
     }
 }

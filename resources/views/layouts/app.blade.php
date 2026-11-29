@@ -16,6 +16,15 @@
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
         <div class="container">
             <a class="navbar-brand fw-semibold" href="{{ route('contactos.index') }}">Gestor de Contactos</a>
+            <div class="d-flex align-items-center gap-3">
+                @auth
+                    <span class="text-white">{{ auth()->user()->name }}</span>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button class="btn btn-light btn-sm" type="submit">Cerrar sesión</button>
+                    </form>
+                @endauth
+            </div>
         </div>
     </nav>
 

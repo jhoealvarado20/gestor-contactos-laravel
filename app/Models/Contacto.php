@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\ContactoFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Contacto extends Model
@@ -18,6 +19,18 @@ class Contacto extends Model
         'dni',
         'foto',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'user_id' => 'integer',
+        ];
+    }
+
+    public function usuario(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
 
     public function telefonos(): HasMany
     {
